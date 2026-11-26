@@ -2,14 +2,15 @@
 
 A responsive, dependency-free tournament app based on the supplied **PALAKASAN 2026 SPODA Sports Events Guidelines**. Includes seven colleges and 26 events across basketball, volleyball, futsal, badminton, table tennis, chess, Arnis, dancesports, and esports.
 
-## Run
+## Run locally
 
-Requires Python 3. Node.js 22+ is needed only for the development checks.
+Requires Python 3. From the root of the `Bracketing-System` repository, run:
 
 ```sh
-cd /workspace/ChatGPT-Practice
-python3 -m http.server 5173 --bind 0.0.0.0
+python3 -m http.server 5173 --bind 127.0.0.1
 ```
+
+Open http://localhost:5173. This runs the offline version and saves data in your browser. Node.js 22+ is required for the unit tests and Vercel build.
 
 For a downloaded copy, open a terminal in the extracted project folder instead of using the cloud-specific path above. Open the server on port 5173 in a browser. `npm start` runs the same command. There are no packages to install, API keys, accounts, external fonts, build steps, or required external services. Serve the files over HTTP; opening `index.html` directly with a `file:` URL does not support the JavaScript module imports reliably.
 
