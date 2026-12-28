@@ -1,18 +1,27 @@
 # Palakasan 2026 · Tournament Desk
 
-A responsive, dependency-free tournament app based on the supplied **PALAKASAN 2026 SPODA Sports Events Guidelines**. Includes seven colleges and 26 events across basketball, volleyball, futsal, badminton, table tennis, chess, Arnis, dancesports, and esports.
+A responsive tournament app based on the supplied **PALAKASAN 2026 SPODA Sports Events Guidelines**. Includes seven colleges and 26 events across basketball, volleyball, futsal, badminton, table tennis, chess, Arnis, dancesports, and esports.
 
 ## Run locally
 
-Requires Python 3. From the root of the `Bracketing-System` repository, run:
+Use Node.js 22 or newer. From the repository root, run
 
 ```sh
-python3 -m http.server 5173 --bind 127.0.0.1
+npm ci
+npm start
 ```
 
-Open http://localhost:5173. This runs the offline version and saves data in your browser. Node.js 22+ is required for the unit tests and Vercel build.
+Open http://127.0.0.1:5173. The development server stores records in memory for the current process. Visitors have view-only access. To test the admin locally, use separate development credentials and save the login file outside the repository.
 
-For a downloaded copy, open a terminal in the extracted project folder instead of using the cloud-specific path above. Open the server on port 5173 in a browser. `npm start` runs the same command. There are no packages to install, API keys, accounts, external fonts, build steps, or required external services. Serve the files over HTTP; opening `index.html` directly with a `file:` URL does not support the JavaScript module imports reliably.
+```sh
+PALAKASAN_ADMIN="$(node scripts/admin-config.js admin@example.test ../local-admin.txt)" npm start
+```
+
+## Website access
+
+The Vercel project uses a connected private Blob store for shared tournament records. Its production secret `PALAKASAN_ADMIN` holds one email, a salted password verifier and a session signing key. The configuration script writes the site password to the specified private file and prints the configuration JSON to standard output. To rotate access, generate a new configuration, securely replace that secret and redeploy.
+
+Visitors can browse the tournament, teams, schedule and standings. Choose **Admin sign in** with the site credentials to publish or edit. For the first publication, choose **Use 2026 template** or **Restore backup**. A JSON backup can bring over scores from an earlier installation.
 
 ## Use
 
@@ -52,9 +61,7 @@ See [the guideline mapping](docs/guideline-mapping.md) and each event’s **Comp
 
 ## Data and sharing
 
-Everything is saved in this browser’s local storage. There is **no server database, authentication, live multi-user editing, or automatic device sync**. Do not rely on a private/incognito window for persistent tournament records. Download backups regularly, especially before clearing browser data. Import validates the workspace structure and bracket dependencies before replacing data. Imported text is escaped when rendered.
-
-The static files can be hosted by any standard static web server. Changing the host/origin changes the browser storage location; export and restore a backup when moving. Do not use this development server to store confidential athlete documents.
+The site checks the admin session before each write. Viewer pages refresh every 30 seconds when visible. Concurrent edits use revision and ETag checks. Admin sessions last eight hours or until sign-out in that browser. Download a JSON backup before replacing records. Imported tournament data is visible to visitors once published.
 
 ## Development checks
 
@@ -68,7 +75,7 @@ The engine suite covers scheduling, odd-team round robins, byes, double eliminat
 Optional full browser verification (requires Python Playwright and Chromium):
 
 ```sh
-PALAKASAN_URL=http://127.0.0.1:5173 python3 tests/browser_smoke.py
+python3 tests/browser_smoke.py
 ```
 
 The browser smoke test uses an isolated browser profile and leaves the default workspace unchanged. Screenshots and test backups are written outside the checkout.
@@ -77,7 +84,8 @@ The browser smoke test uses an isolated browser profile and leaves the default w
 
 - `src/data.js`: supplied colleges, event defaults, and source notes
 - `src/engine.js`: pure scheduling, standings, and progression functions
-- `src/app.js`: interface, validation, local storage, backup tools
+- `src/app.js`: interface, scoring and backup tools
+- `api/` and `lib/`: server-side login, permissions and shared storage
 - `src/styles.css`: responsive and print styles
 - `tests/`: engine and browser checks
 

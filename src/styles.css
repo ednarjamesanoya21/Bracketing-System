@@ -9,3 +9,21 @@
 .form-row.quarters{grid-template-columns:repeat(4,1fr)}.seed-input{font-size:8px;color:#97a68b;display:flex;align-items:center;gap:5px}.seed-input input{width:36px;border:1px solid #e0e7d7;border-radius:4px;padding:5px 2px;font-size:10px;text-align:center;color:#6d855a}.participant-edit label.seed-input{gap:4px;margin-left:auto}.participant-edit{gap:7px}.participant-edit>select{width:70px}@media(max-width:760px){.form-row.quarters{grid-template-columns:repeat(2,1fr)}}
 
 .save-status.unsaved{color:#a65b42}.save-status.unsaved i{background:#c9815f}
+
+.publication {
+  color: var(--deep);
+  font-size: 13px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.publication p { margin: 3px 0 0; max-width: 60ch; }
+.publication .heading-actions { flex-wrap: wrap; }
+.publication .btn { font-size: 12px; }
+@media (max-width: 600px) {
+  .topbar-right .save-status { display: none; }
+  .topbar-right .btn { white-space: nowrap; }
+  .topbar .breadcrumb { min-width: 0; }
+  .topbar .breadcrumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

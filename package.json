@@ -4,8 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 5173 --bind 0.0.0.0",
+    "start": "node scripts/dev.js",
     "test": "node --test --test-isolation=none tests/*.test.js",
-    "check": "node --check src/app.js && node --check src/engine.js && node --check src/data.js"
+    "check": "node --check src/app.js && node --check src/engine.js && node --check src/data.js && node --check src/cloud-storage.js && node --check src/workspace.js && node --check api/session.js && node --check api/workspace.js && node --check lib/storage.js && node --check lib/auth.js",
+    "build": "node scripts/build.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1",
+    "jose": "6.3.1"
   }
 }

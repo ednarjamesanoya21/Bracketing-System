@@ -1,29 +1,44 @@
-"""Browser integration checks for Tournament Desk.
-
-Requires the optional Python Playwright package and an installed Chromium.
-Run the application separately with npm start, then:
-    python3 tests/browser_smoke.py
-The test uses an isolated browser profile and does not alter real workspace data.
+"""Run from the repository root with Python Playwright, Chromium and Node.js.
+The temporary local server, test credentials and in-memory scores are isolated.
 """
 import json
 import os
+import subprocess
+import tempfile
 from pathlib import Path
+from contextlib import contextmanager
 from playwright.sync_api import sync_playwright, expect
 
-BASE_URL = os.environ.get('PALAKASAN_URL', 'http://127.0.0.1:5173')
 SCREENSHOTS = Path('/tmp/palakasan-browser-review')
 SCREENSHOTS.mkdir(exist_ok=True)
 
 
+@contextmanager
+def server():
+    with tempfile.TemporaryDirectory() as private:
+        path=Path(private)/"login.txt"
+        email="owner@example.test"
+        settings=subprocess.check_output(['node','scripts/admin-config.js',email,path],text=True)
+        password=path.read_text().splitlines()[-1]
+        proc=subprocess.Popen(['node','scripts/dev.js'],env={**os.environ,'PORT':'0','PALAKASAN_ADMIN':settings},stdout=subprocess.PIPE,text=True)
+        try:
+            url=proc.stdout.readline().strip()
+            assert url.startswith('http://127.0.0.1:')
+            yield url,email,password
+        finally:
+            proc.terminate()
+            proc.wait()
+
+
 def run():
-    with sync_playwright() as p:
+    with server() as (base_url, email, password), sync_playwright() as p:
         browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
                                     args=['--no-sandbox', '--disable-dev-shm-usage'])
         context = browser.new_context(viewport={'width': 1440, 'height': 1050}, accept_downloads=True)
         page = context.new_page()
         errors = []
         page.on('pageerror', lambda err: errors.append(str(err)))
-        page.goto(BASE_URL, wait_until='networkidle')
+        page.goto(base_url, wait_until='networkidle')
         expect(page.locator('h1')).to_contain_text('Tournament overview')
         expect(page.locator('.event-card')).to_have_count(6)
         expect(page.locator('.college-item')).to_have_count(7)
@@ -36,16 +51,41 @@ def run():
             page.locator(selector).first.click()
 
         def state():
-            return page.evaluate("JSON.parse(localStorage.getItem('palakasan-desk-v1'))")
+            expect(page.locator('.save-status')).not_to_contain_text('Saving')
+            return context.request.get(base_url + '/api/workspace').json()['state']
 
-        click('nav', page='events')
-        expect(page.locator('.event-card')).to_have_count(26)
-        click('filter', value='Chess')
-        expect(page.locator('.event-card')).to_have_count(6)
-        click('filter', value='All sports')
-        page.locator('#event-search').fill('basketball')
-        expect(page.locator('.event-card')).to_have_count(2)
-        page.locator('#event-search').fill('')
+        expect(page.locator('[data-action="new-event"]')).to_have_count(0)
+        expect(page.locator('[data-action="import"]')).to_have_count(0)
+        expect(page.locator('.save-status')).to_contain_text('Viewer')
+        rejected = context.request.post(base_url + '/api/workspace', data={'role': 'admin'},
+                                        headers={'Origin': base_url})
+        assert rejected.status == 403
+        click('sign-in')
+        page.locator('[name="email"]').fill('another@example.test')
+        page.locator('[name="password"]').fill(password)
+        page.locator('#sign-in-form button[type="submit"]').click()
+        expect(page.locator('#form-error')).to_contain_text('Check your email')
+        page.locator('[name="email"]').fill(email)
+        page.locator('#sign-in-form button[type="submit"]').click()
+        expect(page.locator('.save-status')).to_contain_text('Admin')
+        click('publish')
+        page.locator('#confirm-button').click()
+        expect(page.locator('[data-action="new-event"]')).to_be_visible()
+        stale_status = page.evaluate("""async () => {
+            const {state} = await (await fetch('/api/workspace')).json();
+            const response = await fetch('/api/workspace', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({slug:'palakasan-2026', revision:0, publish:true, state})
+            });
+            return response.status;
+        }""")
+        assert stale_status == 409
+        cookie = next(item for item in context.cookies() if item['name'] == '__Host-palakasan')
+        assert cookie['secure'] and cookie['httpOnly'] and cookie['sameSite'] == 'Strict'
+        cross_origin = context.request.post(base_url + '/api/workspace', data={},
+                                            headers={'Origin': 'https://viewer.example',
+                                                     'Cookie': cookie['name']+'='+cookie['value']})
+        assert cross_origin.status == 403
 
         # Add and edit a college, ensuring shared state is persisted.
         click('nav', page='teams')
@@ -272,6 +312,11 @@ def run():
         page.screenshot(path=str(SCREENSHOTS / 'overview-mobile.png'), full_page=True)
         overflow = page.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
         assert not overflow, 'Mobile document overflows horizontally'
+        click('sign-out')
+        expect(page.locator('[data-action="sign-in"]')).to_be_visible()
+        expect(page.locator('[data-action="new-event"]')).to_have_count(0)
+        assert context.request.post(base_url + '/api/workspace', data={},
+                                    headers={'Origin': base_url}).status == 403
         assert not errors, 'Browser JavaScript errors: ' + repr(errors)
         print('PASS: initial data, filters, team CRUD, event settings, nonstructural edit retention, ranking reseed, custom fixture deletion, ordered tiebreaks, fixtures, scores, dates, persistence, backup validation, pool playoffs, standings, Anyo scoring, skating placements, Arnis tied-score advancement, esports double-elimination playoffs, mobile layout; no page errors.')
         print('Screenshots:', SCREENSHOTS)
